@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design Pattern－Null Object Pattern</title>
+<style>
+  :root {
+    --fg: #24292f;
+    --muted: #57606a;
+    --border: #d0d7de;
+    --code-bg: #f6f8fa;
+    --accent: #0969da;
+    --note-bg: #ddf4ff;
+    --note-border: #54aeff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.7;
+    color: var(--fg);
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+  h1 { font-size: 2rem; padding-bottom: .3em; border-bottom: 1px solid var(--border); }
+  h2 { font-size: 1.5rem; margin-top: 2.2rem; padding-bottom: .3em; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 1.2rem; margin-top: 1.6rem; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+  blockquote {
+    margin: 1rem 0;
+    padding: .4rem 1rem;
+    color: var(--muted);
+    border-left: .25em solid var(--border);
+  }
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    background: var(--code-bg);
+    padding: .2em .4em;
+    border-radius: 6px;
+    font-size: 85%;
+  }
+  pre {
+    background: var(--code-bg);
+    padding: 1rem;
+    border-radius: 8px;
+    overflow: auto;
+    line-height: 1.45;
+  }
+  pre code { background: none; padding: 0; font-size: 85%; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0;
+    display: block;
+    overflow-x: auto;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: .5rem .75rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: var(--code-bg); }
+  tr:nth-child(2n) td { background: #fafbfc; }
+  img { max-width: 100%; height: auto; }
+  details {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .5rem 1rem;
+    margin: 1rem 0;
+    background: #fbfcfd;
+  }
+  summary { cursor: pointer; font-weight: 600; }
+  .note {
+    background: var(--note-bg);
+    border-left: .25em solid var(--note-border);
+    border-radius: 6px;
+    padding: .75rem 1rem;
+    margin: 1rem 0;
+  }
+  .note .note-title { font-weight: 700; margin-bottom: .3rem; }
+  ul, ol { padding-left: 1.6rem; }
+</style>
+</head>
+<body>
+
+<p><a href="../../ku%20Arrange.md">ku Arrange</a> &gt; <a href="../Design%20Pattern.md">Design Pattern</a></p>
+
+<h1 id="design-patternnull-object-pattern">Design Pattern－Null Object Pattern</h1>
+
+<blockquote>Ref－《Design Patterns in Modern C++》Dmitri Nesteruk, 2018, Chapter 19 (P237–P242)</blockquote>
+
+<hr>
+
+<ul>
+  <li><a href="#designpatternnullobjectpattern-一動機">一、動機</a></li>
+  <li><a href="#designpatternnullobjectpattern-二情境示範bankaccount依賴logger">二、情境示範－BankAccount 依賴 Logger</a></li>
+  <li><a href="#designpatternnullobjectpattern-三nullobject的定義與實作">三、Null Object 的定義與實作</a></li>
+  <li><a href="#designpatternnullobjectpattern-四介面設計之改進選項">四、介面設計之改進選項</a></li>
+  <li><a href="#designpatternnullobjectpattern-五進階implicitnullobject">五、進階 Implicit Null Object</a></li>
+  <li><a href="#designpatternnullobjectpattern-六設計模式間比較">六、設計模式間比較</a></li>
+  <li><a href="#designpatternnullobjectpattern-七solid分析">七、Solid 分析</a></li>
+  <li><a href="#designpatternnullobjectpattern-八核心分析">八、核心分析</a>
+    <ul>
+      <li><a href="#designpatternnullobjectpattern-1已使用案例">1、已使用案例</a>
+        <ul>
+          <li><a href="#designpatternnullobjectpattern-案例1cnullerrorlog">案例 1－CNullErrorLog</a></li>
+          <li><a href="#designpatternnullobjectpattern-案例2cemptyendmillcendmillfactory">案例 2－CEmptyEndMill</a></li>
+        </ul>
+      </li>
+      <li><a href="#designpatternnullobjectpattern-2建議導入案例">2、建議導入案例</a>
+        <ul>
+          <li><a href="#designpatternnullobjectpattern-候選1e-cam管理器m-pecamanager">候選 1－E-Cam 管理器 m_pECAManager</a></li>
+          <li><a href="#designpatternnullobjectpattern-候選2cendmillfactorycreatemillmodel回傳null">候選 2－CEndMillFactory::CreateMillModel() 回傳 NULL</a></li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+  <li><a href="#designpatternnullobjectpattern-九總結">九、總結</a></li>
+  <li><a href="#designpatternnullobjectpattern-附錄">附錄</a></li>
+</ul>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-一動機">一、動機</h2>
+
+<p>動機：於無法掌控 Client 情況下，無法總是選擇要用的介面</p>
+
+<p>核心問題：介面強迫你提供某個依賴，但你其實不想要那個功能。</p>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-二情境示範bankaccount依賴logger">二、情境示範－BankAccount 依賴 Logger</h2>
+
+<p>假設你接手一套函式庫，它使用以下介面：</p>
+
+<pre><code>struct Logger
+{
+  virtual ~Logger() = default;
+  virtual void info(const string&amp; s) = 0;
+  virtual void warn(const string&amp; s) = 0;
+};
+</code></pre>
+
+<p>而 <code>BankAccount</code> 依賴這個 <code>Logger</code>：</p>
+
+<pre><code>struct BankAccount
+{
+  std::shared_ptr&lt;Logger&gt; log;
+  string name;
+  int balance = 0;
+
+  BankAccount(const std::shared_ptr&lt;Logger&gt;&amp; logger,
+    const string&amp; name, int balance)
+      : log{logger}, name{name}, balance{balance} { }
+
+  // more members here
+};
+</code></pre>
+
+<p>而且成員函式真的會去呼叫 <code>log</code>：</p>
+
+<pre><code>void BankAccount::deposit(int amount)
+{
+  balance += amount;
+  log-&gt;info("Deposited $" + lexical_cast&lt;string&gt;(amount)
+     + " to " + name + ", balance is now $"
+     + lexical_cast&lt;string&gt;(balance));
+}
+</code></pre>
+
+<p>問題在哪？<br>
+如果你需要 logging → 沒問題，實作一個 <code>RealLogger</code> 即可：</p>
+
+<pre><code>struct RealLogger : Logger
+{
+  void info(const string&amp; s) override
+  {
+    cout &lt;&lt; "INFO: " &lt;&lt; s &lt;&lt; endl;
+  }
+  void warn(const string&amp; s) override
+  {
+    cout &lt;&lt; "WARNING!!! " &lt;&lt; s &lt;&lt; endl;
+  }
+};
+</code></pre>
+
+<p><strong>但如果介面提供者不覺得有檢查義務</strong>，<strong>但使用端根本不想要 logging 呢？ 這就是本章要解決的核心問題。</strong></p>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-三nullobject的定義與實作">三、Null Object 的定義與實作</h2>
+
+<blockquote><strong>定義</strong>：Null Object 是一個「符合介面、但方法皆為 no-op（無操作）」的物件，用來安全地取代「沒有實作」的情況。</blockquote>
+
+<p>再看一次 <code>BankAccount</code> 的建構子：</p>
+
+<pre><code>BankAccount(const shared_ptr&lt;Logger&gt;&amp; logger,
+  const string&amp; name, int balance)
+</code></pre>
+
+<p>關鍵風險：</p>
+
+<ul>
+  <li>建構子要求一個 logger。</li>
+  <li>不能假設「傳一個未初始化的 <code>shared_ptr</code> 進去」會安全。<code>BankAccount</code> 可能內部有做指標檢查，但你無法確定，除非有額外文件說明。</li>
+</ul>
+
+<p>因此，唯一合理的做法：傳入一個 Null Object —— 一個符合介面、但沒有任何功能的類別：</p>
+
+<pre><code>struct NullLogger : Logger
+{
+  void info(const string&amp; s) override {}   // 什麼都不做
+  void warn(const string&amp; s) override {}   // 什麼都不做
+};
+</code></pre>
+
+<p><code>NullLogger</code> 和 <code>RealLogger</code> 一樣都實作 <code>Logger</code>，所以 <code>BankAccount</code> 拿到哪一個都能直接呼叫，永遠不會空指標崩潰。</p>
+
+<p><img src="https://syntecclub.atlassian.net/wiki/download/attachments/823936169/NullObjectUML_Logger.png?api=v2&amp;version=6" alt=""></p>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-四介面設計之改進選項">四、介面設計之改進選項</h2>
+
+<p>如果 <code>BankAccount</code> 在控制之下，能不能設計得更好用？</p>
+
+<p>以下三個想法及其優缺點：</p>
+
+<table>
+  <thead>
+    <tr><th></th><th>選項</th><th>做法</th><th>缺點</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td>到處加指標檢查</td><td>在 BankAccount 內每次用 log 前都檢查 null，解決了自己這端的正確性</td><td>但沒有告訴使用者「指標可以是 null」，使用者仍會困惑</td></tr>
+    <tr><td>2</td><td>加預設參數值</td><td><code>const shared_ptr&lt;Logger&gt;&amp; logger = no_logging</code>（<code>no_logging</code> 是 BankAccount 的成員）</td><td>即使如此，每個使用該物件的地方仍要檢查指標值</td></tr>
+    <tr><td>3</td><td>使用 optional 型別</td><td>用 <code>std::optional</code> 表達語意正確、能傳達意圖</td><td>但會變成傳入 <code>optional&lt;shared_ptr&lt;T&gt;&gt;</code> 的惡夢，還要判斷 optional 是否為空</td></tr>
+  </tbody>
+</table>
+
+<details>
+<summary>std::optional 說明</summary>
+
+<p><strong>std::optional</strong></p>
+
+<p>optional 為「可能有東西、也可能是空的盒子」</p>
+
+<p>用之前先看「盒子裡有沒有東西」，有才打開拿</p>
+
+<pre><code>#include &lt;optional&gt;
+#include &lt;iostream&gt;
+using namespace std;
+
+// 查年齡：找到就回年齡，找不到就回「空」
+optional&lt;int&gt; findAge(string name) {
+    if (name == "Alice") return 30;    // 有 → 直接回一個值
+    if (name == "Bob")   return 25;
+    return nullopt;                    // 沒有 → 回「空盒子」
+}
+
+int main() {
+    optional&lt;int&gt; a = findAge("Alice");
+    if (a)                             // 盒子裡有東西嗎？
+        cout &lt;&lt; *a &lt;&lt; endl;            // 有 → 用 * 打開拿出來 → 印 30
+    else
+        cout &lt;&lt; "查無此人" &lt;&lt; endl;
+
+    optional&lt;int&gt; z = findAge("Zoe");
+    if (z) cout &lt;&lt; *z &lt;&lt; endl;
+    else   cout &lt;&lt; "查無此人" &lt;&lt; endl; // Zoe 沒登記 → 走這條，印「查無此人」
+}
+</code></pre>
+
+<table>
+  <thead>
+    <tr><th></th><th>動作</th><th>寫法</th><th>說明</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td>放值 / 回傳</td><td>return 30;（有）、<code>return nullopt;</code>（空）</td><td>盒子裝東西，或給個空盒子</td></tr>
+    <tr><td>2</td><td>檢查有沒有</td><td><code>if (a)</code></td><td>搖搖看盒子有沒有東西</td></tr>
+    <tr><td>3</td><td>拿出來</td><td>*a</td><td>有東西才打開拿（<strong>沒東西別拿，會爆</strong>）</td></tr>
+  </tbody>
+</table>
+
+<p><strong>進階 value_or 語法</strong></p>
+
+<p>找不到就給預設值，連 if 都不用寫</p>
+
+<pre><code>int age = findAge("Zoe").value_or(0);   // 找到就用找到的，找不到就用 0
+cout &lt;&lt; age;
+</code></pre>
+
+</details>
+
+<p>講解重點：三個方案各有取捨，沒有完美解 —— 這帶出了下一節的「隱式 Null Object」。</p>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-五進階implicitnullobject">五、進階 Implicit Null Object</h2>
+
+<p>Sync Block</p>
+
+<p>接著重新定義 <code>BankAccount</code> 建構子，把傳入的東西包進 <code>OptionalLogger</code>：</p>
+
+<pre><code>BankAccount(const string&amp; name, int balance,
+  const shared_ptr&lt;Logger&gt;&amp; logger = no_logging)   // 不傳 → 預設空的
+  : log{make_shared&lt;OptionalLogger&gt;(logger)},      // ★ 一律包成 OptionalLogger
+    name{name},
+    balance{balance} { }
+</code></pre>
+
+<p>接著流程為</p>
+
+<ol>
+  <li>建立 BankAccount 時
+    <ul>
+      <li>想要 log → 傳一個 RealLogger 進去 =&gt; 呼叫端 new BankAccount("Alice", 1000, RealLogger)</li>
+      <li>不想 log → 什麼都不傳（用預設值 no_logging = 空指標）=&gt; 呼叫端 new BankAccount("Bob", 1000) 沒傳 logger</li>
+    </ul>
+  </li>
+  <li>BankAccount 不管傳什麼，都把它「包」進一個 OptionalLogger 裡</li>
+  <li>BankAccount 呼叫 log-&gt;info(...) 時，其實呼叫的是 OptionalLogger.info()→ OptionalLogger 內部檢查 if (impl)
+    <ul>
+      <li>impl 是 RealLogger→真的印出來</li>
+      <li>impl 是空的→安靜跳過（no-op）</li>
+    </ul>
+  </li>
+</ol>
+
+<blockquote><strong>重點</strong>：<code>OptionalLogger</code> 不會「切換」，它永遠做同一件事 —— 「先檢查 impl 在不在，在才轉發」。差別只在於它手上那個 <code>impl</code> 是<strong>真 logger</strong> 還是<strong>空指標</strong>。</blockquote>
+
+<p><img src="https://syntecclub.atlassian.net/wiki/download/attachments/823936169/NullObject_ImplicitUML.png?api=v2&amp;version=2" alt=""></p>
+
+<div class="note">
+  <div class="note-title">補充</div>
+  <p>其實這同時是種 Proxy 模式</p>
+  <p>回顧 Proxy 章節：Proxy 提供一個與真實物件相同介面的替身，用來控制對真物件的存取</p>
+  <p>接收一個 <code>Logger</code>，但內部儲存成 <code>OptionalLogger</code>。</p>
+  <p>所有對它的呼叫都是安全的 —— 只有當底層物件存在時才真正執行：</p>
+  <pre><code>BankAccount account{ "primary account", 1000 };
+account.deposit(2000);   // 不會崩潰
+</code></pre>
+  <p>對外是 Logger 介面，內部控制對真實物件的存取</p>
+  <p>集中 null 檢查</p>
+</div>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-六設計模式間比較">六、設計模式間比較</h2>
+
+<table>
+  <thead>
+    <tr><th><strong>模式</strong></th><th><strong>分析</strong></th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Proxy</strong></td><td>Proxy <strong>背後有真物件</strong>、控管存取；書裡的 <code>OptionalLogger</code> = 守門 proxy 實作出 Null 語意</td></tr>
+    <tr><td><strong>Strategy</strong></td><td>Null Object 常是某個 Strategy 家族裡的<strong>空策略</strong>成員（<code>NoLogging</code>）。</td></tr>
+    <tr><td><strong>State</strong></td><td>一個「idle / 初始空狀態」</td></tr>
+    <tr><td><strong>Factory</strong></td><td>Factory 是塞 Null Object 的天然位置——詳見核心分析案例 <a href="#cendmillfactory">CEndMillFactory</a>，fall-through 回 CEmptyEndMill 而非 NULL。</td></tr>
+    <tr><td><strong>Singleton / Flyweight</strong></td><td>Null Object 通常<strong>無狀態</strong>（沒有有意義欄位）→ 全程式共用<strong>一個</strong>實例即可。</td></tr>
+  </tbody>
+</table>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-七solid分析">七、Solid 分析</h2>
+
+<table>
+  <thead>
+    <tr><th><strong>原則</strong></th><th><strong>判定</strong></th><th><strong>說明</strong></th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>SRP</strong> 單一職責</td>
+      <td>擁有</td>
+      <td>它的職責單純到極致：「<strong>安全地代表『沒有』、什麼都不做</strong>」。還幫呼叫端把「判空」這個雜責任收走。</td>
+    </tr>
+    <tr>
+      <td><strong>OCP</strong> 開放封閉</td>
+      <td>擁有</td>
+      <td>要支援「缺席」時，<strong>新增一個 Null 類別</strong>即可，<strong>不用改</strong>任何呼叫端（不必到處加 if null）。這正是「擴充而非修改」。</td>
+    </tr>
+    <tr>
+      <td><strong>LSP</strong> 里氏替換</td>
+      <td><strong>時而滿足時而不滿足</strong></td>
+      <td>- <strong>對「命令型／no-op 方法」</strong>（回傳 void、本來就允許沒效果，如 <code>logger.info()</code>）→ 「什麼都不做」是<strong>合法行為</strong>，<strong>LSP 成立</strong> ✅。這就是 CNullErrorLog::Error() 那麼乾淨的原因——<code>Error()</code> 沒有「必須產生某結果」的契約。<br>- <strong>對「查詢型／有意義回傳值的方法」</strong>（如 <code>getBalance()</code>、<code>getToolGeometry()</code>）→ Null Object 回 <code>0</code>／空／零向量，<strong>弱化了後置條件</strong>：若父型別契約是「回傳真實餘額」，那 <code>0</code> 就<strong>違反契約</strong> → <strong>LSP 破裂</strong> ❌。</td>
+    </tr>
+    <tr>
+      <td><strong>ISP</strong> 介面隔離</td>
+      <td>擁有( 相輔相成 )</td>
+      <td>介面越小，Null Object 越好寫；反過來，<strong>一個超肥的 Null Object＝介面太胖的警訊</strong>。它會逼你把介面切乾淨。</td>
+    </tr>
+    <tr>
+      <td><strong>DIP</strong> 依賴反轉</td>
+      <td>擁有( 根基 )</td>
+      <td>Null Object <strong>能存在的前提</strong>就是「呼叫端依賴抽象介面、不依賴具體類別」。書裡 <code>BankAccount</code> 依賴 <code>Logger</code> 介面、拿到 <code>NullLogger</code>——這根本就是 DIP 的直接應用。</td>
+    </tr>
+  </tbody>
+</table>
+
+<details>
+<summary>SOLID 原則回顧</summary>
+
+<p>SOLID 原則</p>
+
+<ul>
+  <li>SRP 單一職責：一個類別只做一件事、只有「一個改變的理由」</li>
+  <li>OCP 開放封閉：加功能用「加」的，不要用「改」的</li>
+  <li>LSP 里氏替換：替身能不能真的頂替本尊做事</li>
+  <li>ISP 介面隔離：別逼人依賴用不到的方法</li>
+  <li>DIP 依賴反轉：大家都依賴「介面」，不依賴「具體實作」</li>
+</ul>
+
+</details>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-九總結">八、總結</h2>
+
+<p>Null Object 的本質，是把「沒有」從一個「呼叫端每次都要提防的空指標」，變成一個「可以安全呼叫、什麼都不做的物件」。</p>
+
+<p>它換來呼叫端的乾淨——零判空、零崩潰——但代價是要你先想清楚一件事：這裡的「沒有」，是不是可以安靜地什麼都不做？</p>
+
+<p><strong>顯式 vs 隱式</strong></p>
+
+<table>
+  <thead>
+    <tr><th></th><th>面向</th><th><strong>顯式</strong>（<code>NullLogger</code>）</th><th><strong>隱式</strong>（<code>OptionalLogger</code>）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td>介面是誰的</td><td><strong>不是你的</strong>（第三方），只能實作介面塞一個 no-op</td><td><strong>是你的</strong>（能改建構子／預設參數）</td></tr>
+    <tr><td>2</td><td>呼叫端負擔</td><td>要自己建立並傳入 Null 物件</td><td><strong>什麼都不用傳</strong>（預設值＝空）</td></tr>
+    <tr><td>3</td><td>null 檢查</td><td>不需要（物件本身就 no-op）</td><td><strong>集中在一處</strong>（proxy 的 if(impl)）</td></tr>
+    <tr><td>4</td><td>複雜度</td><td>最單純：一個類別、方法留空、一看就懂</td><td>多一層 proxy＋一次間接（Proxy＋Pimpl）</td></tr>
+  </tbody>
+</table>
+
+<p><strong>使用時要注意</strong></p>
+
+<ul>
+  <li>只對「方法呼叫」有效，不對「欄位／資料」：空物件沒有有意義的欄位；要讀資料的場合它救不了你。</li>
+  <li>它會安靜吞掉「其實是錯誤」的缺席：務必分清「合法的沒有」與「忘了設定的 bug」。</li>
+  <li>no-op 語意要真的中性：確認每個方法「什麼都不做」都不會讓下游算錯。</li>
+  <li>要明確溝通：若你想支援「傳 Null Object」，用 optional／預設值／文件講清楚，別讓使用者用猜的。</li>
+</ul>
+
+<p><strong>什麼時候「不要」用</strong></p>
+
+<ul>
+  <li>「沒有」其實是錯誤 → 該用例外／錯誤碼大聲失敗，別默默吞掉。</li>
+  <li>呼叫端需要物件的「欄位／資料」 → Null Object 對「欄位／資料」無效，改用 optional 或 Default Object。</li>
+  <li>呼叫端需要「知道並自己決定」怎麼處理缺席 → 用 std::optional／Maybe 讓缺席現形。</li>
+  <li>沒有共同介面可實作→ 套不上多型，就沒有 Null Object。</li>
+  <li>只有一兩個呼叫點 → 直接判空更簡單；硬導入是過度設計。</li>
+  <li>需要「有意義的預設值」而非「中性零」 → 那是 Default Object 的活，不是 Null Object。</li>
+</ul>
+
+<p><strong>結語</strong></p>
+
+<p>Null Object 不是用來「消滅 null」，而是用來「讓『沒有』有一個安全、明確、可呼叫的形狀」。</p>
+
+<p>當「沒有 = 什麼都不做」永遠成立時，它讓程式碼乾淨；一旦「沒有」代表錯誤、或你需要它的資料，就換工具——這正是好 API 設計的判斷力所在。</p>
+
+<hr>
+
+<h2 id="designpatternnullobjectpattern-附錄">附錄</h2>
+
+<p>完整可執行示範－顯式 Null Object</p>
+
+<pre><code>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+#include &lt;string&gt;
+using namespace std;
+
+struct Logger {
+  virtual ~Logger() = default;
+  virtual void info(const string&amp; s) = 0;
+  virtual void warn(const string&amp; s) = 0;
+};
+
+struct RealLogger : Logger {
+  void info(const string&amp; s) override { cout &lt;&lt; "INFO: " &lt;&lt; s &lt;&lt; endl; }
+  void warn(const string&amp; s) override { cout &lt;&lt; "WARNING!!! " &lt;&lt; s &lt;&lt; endl; }
+};
+
+// Null Object：什麼都不做
+struct NullLogger : Logger {
+  void info(const string&amp; s) override {}
+  void warn(const string&amp; s) override {}
+};
+
+struct BankAccount {
+  shared_ptr&lt;Logger&gt; log;
+  string name;
+  int balance = 0;
+  BankAccount(const shared_ptr&lt;Logger&gt;&amp; logger, const string&amp; name, int balance)
+    : log{logger}, name{name}, balance{balance} {}
+  void deposit(int amount) {
+    balance += amount;
+    log-&gt;info("Deposited $" + to_string(amount) +
+              " to " + name + ", balance is now $" + to_string(balance));
+  }
+};
+
+int main() {
+  // 想要記錄 → 傳 RealLogger
+  BankAccount a{ make_shared&lt;RealLogger&gt;(), "Alice", 1000 };
+  a.deposit(500);   // 會印出 INFO: ...
+
+  // 不想記錄 → 傳 NullLogger（安全，不崩潰、不輸出）
+  BankAccount b{ make_shared&lt;NullLogger&gt;(), "Bob", 1000 };
+  b.deposit(500);   // 安靜地什麼都不做
+}
+</code></pre>
+
+<p>執行結果：</p>
+
+<pre><code>INFO: Deposited $500 to Alice, balance is now $1500
+</code></pre>
+
+</body>
+</html>
