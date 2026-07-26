@@ -113,23 +113,7 @@
   <li><a href="#designpatternnullobjectpattern-五進階implicitnullobject">五、進階 Implicit Null Object</a></li>
   <li><a href="#designpatternnullobjectpattern-六設計模式間比較">六、設計模式間比較</a></li>
   <li><a href="#designpatternnullobjectpattern-七solid分析">七、Solid 分析</a></li>
-  <li><a href="#designpatternnullobjectpattern-八核心分析">八、核心分析</a>
-    <ul>
-      <li><a href="#designpatternnullobjectpattern-1已使用案例">1、已使用案例</a>
-        <ul>
-          <li><a href="#designpatternnullobjectpattern-案例1cnullerrorlog">案例 1－CNullErrorLog</a></li>
-          <li><a href="#designpatternnullobjectpattern-案例2cemptyendmillcendmillfactory">案例 2－CEmptyEndMill</a></li>
-        </ul>
-      </li>
-      <li><a href="#designpatternnullobjectpattern-2建議導入案例">2、建議導入案例</a>
-        <ul>
-          <li><a href="#designpatternnullobjectpattern-候選1e-cam管理器m-pecamanager">候選 1－E-Cam 管理器 m_pECAManager</a></li>
-          <li><a href="#designpatternnullobjectpattern-候選2cendmillfactorycreatemillmodel回傳null">候選 2－CEndMillFactory::CreateMillModel() 回傳 NULL</a></li>
-        </ul>
-      </li>
-    </ul>
-  </li>
-  <li><a href="#designpatternnullobjectpattern-九總結">九、總結</a></li>
+  <li><a href="#designpatternnullobjectpattern-八總結">八、總結</a></li>
   <li><a href="#designpatternnullobjectpattern-附錄">附錄</a></li>
 </ul>
 
@@ -369,7 +353,7 @@ account.deposit(2000);   // 不會崩潰
     <tr><td><strong>Proxy</strong></td><td>Proxy <strong>背後有真物件</strong>、控管存取；書裡的 <code>OptionalLogger</code> = 守門 proxy 實作出 Null 語意</td></tr>
     <tr><td><strong>Strategy</strong></td><td>Null Object 常是某個 Strategy 家族裡的<strong>空策略</strong>成員（<code>NoLogging</code>）。</td></tr>
     <tr><td><strong>State</strong></td><td>一個「idle / 初始空狀態」</td></tr>
-    <tr><td><strong>Factory</strong></td><td>Factory 是塞 Null Object 的天然位置——詳見核心分析案例 <a href="#cendmillfactory">CEndMillFactory</a>，fall-through 回 CEmptyEndMill 而非 NULL。</td></tr>
+    <tr><td><strong>Factory</strong></td><td>Factory 是塞 Null Object 的天然位置。</td></tr>
     <tr><td><strong>Singleton / Flyweight</strong></td><td>Null Object 通常<strong>無狀態</strong>（沒有有意義欄位）→ 全程式共用<strong>一個</strong>實例即可。</td></tr>
   </tbody>
 </table>
@@ -396,7 +380,9 @@ account.deposit(2000);   // 不會崩潰
     <tr>
       <td><strong>LSP</strong> 里氏替換</td>
       <td><strong>時而滿足時而不滿足</strong></td>
-      <td>- <strong>對「命令型／no-op 方法」</strong>（回傳 void、本來就允許沒效果，如 <code>logger.info()</code>）→ 「什麼都不做」是<strong>合法行為</strong>，<strong>LSP 成立</strong> ✅。這就是 CNullErrorLog::Error() 那麼乾淨的原因——<code>Error()</code> 沒有「必須產生某結果」的契約。<br>- <strong>對「查詢型／有意義回傳值的方法」</strong>（如 <code>getBalance()</code>、<code>getToolGeometry()</code>）→ Null Object 回 <code>0</code>／空／零向量，<strong>弱化了後置條件</strong>：若父型別契約是「回傳真實餘額」，那 <code>0</code> 就<strong>違反契約</strong> → <strong>LSP 破裂</strong> ❌。</td>
+      <td>- <strong>對「命令型／no-op 方法」</strong>（回傳 void、本來就允許沒效果，如 <code>logger.info()</code>）→ 「什麼都不做」是<strong>合法行為</strong>，<strong>LSP 成立</strong> ✅。
+        沒有「必須產生某結果」的契約。<br>- <strong>對「查詢型／有意義回傳值的方法」</strong>→ Null Object 回 <code>0</code>／空／零向量，
+        <strong>弱化了後置條件</strong>：若父型別契約是「回傳真實餘額」，那 <code>0</code> 就<strong>違反契約</strong> → <strong>LSP 破裂</strong> ❌。</td>
     </tr>
     <tr>
       <td><strong>ISP</strong> 介面隔離</td>
